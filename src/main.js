@@ -7,9 +7,9 @@ import { initUpdate } from './ui/update.js';
 import { sheet } from './ui/sheet.js';
 import { countVisit, rollNumber } from './ui/visits.js';
 import { showFound, flyCount, showFinale, closeFinale, hippoGrid } from './ui/hippo.js';
-import { TIERS, certInfo, issue, drawCert, printCert, certTiers, sendCerts, validName } from './ui/cert.js';
+import { TIERS, certInfo, issue, drawCert, printCert, certTiers, sendCerts, validName, fetchStats, statsHtml } from './ui/cert.js';
 import { challenge, loadBank, newRun, answer, levelHtml, rules } from './ui/challenge.js';
-import { reading, readCount, READ_NEED, bookList, startBook, pickAnswer, readRules, shelfHtml, listHtml, readLevelHtml, reviewHtml, pretty } from './ui/reading.js';
+import { reading, readCount, READ_NEED, bookList, startBook, pickAnswer, readRules, shelfHtml, listHtml, booksGridHtml, readLevelHtml, reviewHtml, pretty } from './ui/reading.js';
 import { BANDS, PASS, REDEEM, QUEST, bandOf } from './data/challenge.js';
 import { ISLANDS, SCHOOL, HONORS, QUOTES, QUIZ, QUIZ_RESULT, LINKS, HIPPOS, PEOPLE_LINES } from './data/site.js';
 import { content, renderBlock, currentGallery, resetGallery, esc, full, nativeWidth, ilrRows, flatten } from './ui/blocks.js';
@@ -784,7 +784,7 @@ function showMission() {
     </ol>
     <div class="stage3"><div><strong>第三段・尋河馬達人</strong><span>找齊 12 隻、集滿 12 枚閱讀護照章，再通過十二座島的閱讀挑戰（12 題答對 ${PASS} 題），就能領紫色證書，${REDEEM}到校長室兌換<b>小客人招待券</b>！</span></div><button class="cta koi" data-act="challenge">看挑戰</button></div>
     <div class="stage3 stage-read"><div><strong>第四段・圖書館共讀達人</strong><span>成為尋河馬達人後，選一本在圖書館讀完的書來答題，要全部答對才算讀懂。讀懂 ${READ_NEED} 本，領「圖書館共讀達人」紀念證書！</span></div><button class="cta moss" data-act="read">看共讀挑戰</button></div>
-    <p class="stage4">第五段「AI科技島」即將登場：高年級專題發表，中低年級一起來觀賞</p>
+    <div class="stage3 stage-ai"><div><strong>第五段・AI 科技島（即將登場）</strong><span>高年級專題發表、中低年級一起來觀賞，準備好把閱讀結合 AI 創作了嗎？</span></div><button class="cta lake" data-act="aiIsland">看預告</button></div>
     <p class="mission-now">目前找到 <b>${n}</b> / 12 隻，${next}</p>
     ${hasProgress() ? handover('平板要交給下一位同學了嗎？按這裡清除紀錄，下一位才能自己尋寶。') : ''}
     <div class="btn-row"><button class="cta koi" data-act="modalClose">開始尋寶</button><button class="cta moss" data-act="passport">看閱讀護照</button></div></div>`);
@@ -797,6 +797,7 @@ function showPassport() {
     <h3 class="hippo-title">小河馬證書</h3>
     <p>找到 6 隻、12 隻各可領一張紀念證書；集滿 12 枚章再通過閱讀挑戰，就能領「尋河馬達人」，${REDEEM}到校長室兌換小客人招待券！</p>
     ${certTiers(tierState())}
+    <div id="passportStats"></div>
     ${passed() ? `<h3 class="hippo-title">共讀書架（讀懂 ${readCount()} / ${READ_NEED} 本）</h3>${shelfHtml()}` : ''}
     ${hasProgress() ? handover('平板要交給下一位同學了嗎？按這裡清除紀錄，下一位才能自己尋寶。') : ''}
     <h3 class="hippo-title">小河馬圖鑑</h3>
@@ -804,6 +805,10 @@ function showPassport() {
     ${S.hippos.size === 12 ? '<div class="btn-row"><button class="cta koi" data-act="finaleAgain">再慶祝一次</button></div>' : ''}
     <p class="note" style="margin-top:10px">蓋章和小河馬紀錄只存在你這台裝置的瀏覽器裡，領證書時班級和姓名會傳給學校。</p>
     </div>`);
+  fetchStats().then((st) => {
+    const box = $('#passportStats');
+    if (box && st) box.innerHTML = statsHtml(st);
+  });
 }
 
 // 第一次領證書才填姓名，之後兩張證書都用同一個名字，避免共用平板上直接改名再領一張
@@ -1050,7 +1055,14 @@ function chPassed(st) {
 let readBooks = [];
 let readList = [];
 let readPicked = '';
+let readQuery = '';
+let readFilter = 'all';
 const readBand = () => challenge.get()?.band || '中';
+
+function paintReadBooks() {
+  const wrap = $('#rdBooksWrap');
+  if (wrap) wrap.innerHTML = booksGridHtml(readList, reading.get(), readQuery, readFilter);
+}
 
 async function showRead() {
   if (!passed()) { rdLocked(); return; }
@@ -1064,8 +1076,15 @@ async function showRead() {
     <p>讀懂 ${READ_NEED} 本圖書館的書，就能領「圖書館共讀達人」紀念證書。你的題目來自<b>${BANDS[readBand()]}</b>題庫。</p>${readRules}
     <h3 class="hippo-title">共讀書架（讀懂 ${n} / ${READ_NEED} 本）</h3>${shelfHtml(r)}
     ${n >= READ_NEED ? '<div class="btn-row"><button class="cta koi" data-act="certOpen" data-level="R">領取共讀達人證書</button></div>' : ''}
-    <h3 class="hippo-title">選一本你讀完的書</h3>${listHtml(readList, r)}
+    <h3 class="hippo-title">選一本你讀完的書</h3>${listHtml(readList, r, readQuery, readFilter)}
     <div class="btn-row"><button class="cta lake" data-act="modalClose">先去圖書館讀書</button></div></div>`);
+  const qEl = $('#rdQuery');
+  if (qEl) qEl.addEventListener('input', () => { readQuery = qEl.value; paintReadBooks(); });
+  $$('[data-rdfilter]').forEach((b) => b.addEventListener('click', () => {
+    readFilter = b.dataset.rdfilter;
+    $$('[data-rdfilter]').forEach((x) => x.classList.toggle('on', x === b));
+    paintReadBooks();
+  }));
 }
 
 function rdLocked() {
@@ -1437,8 +1456,18 @@ const actions = {
   certOpen(t) { showCert(lvl(t.dataset.level)); },
   challenge() { closeFinale(); showChallenge(); },
   read() { closeFinale(); showRead(); },
+  aiIsland() {
+    openModal(`${dialogHead('第五段：AI 科技島（即將登場）')}<div class="dialog-body">
+      <p>石門國小的群島即將迎來第五段全新舞台——<b>AI 科技島</b>！把閱讀收穫變成創意專題，讓全校一起看見你的想法。</p>
+      <ul class="ch-rules">
+        <li><b>高年級（五、六年級）</b>：結合 AI 工具與探究筆記，完成專題簡報或互動作品發表</li>
+        <li><b>中低年級（一～四年級）</b>：一起逛展觀摩學長姐的作品，當小小評審投票鼓勵</li>
+        <li><b>現在可以做什麼</b>：先把前四段（小河馬尋寶、閱讀護照、尋河馬達人、圖書館共讀達人）練起來，AI 科技島開放時就能第一批登島！</li>
+      </ul>
+      <div class="btn-row"><button class="cta moss" data-act="passport">回閱讀護照</button><button class="cta lake" data-act="modalClose">繼續逛島</button></div></div>`);
+  },
   rdStart(t) {
-    const it = readList[+t.dataset.book];
+    const it = readList.find((x) => x.k === t.dataset.key);
     if (!it) return;
     const r = reading.get();
     if (r.run?.state === 'play' && r.run.k === it.k) { rdLevel(); return; }
@@ -1864,12 +1893,15 @@ async function boot() {
     world.flyTo(end, tgt, 2.6);
   }
   route();
+  const openParam = new URLSearchParams(location.search).get('open');
+  const openMap = { log: showLog, reading: showRead, read: showRead, challenge: showChallenge, passport: showPassport, mission: showMission, honors: showHonors, ai: actions.aiIsland };
+  if (openParam && openMap[openParam]) openMap[openParam]();
   checkHandover();
   window.addEventListener('pointerdown', checkHandover, true);
   window.addEventListener('keydown', checkHandover, true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkHandover(); });
-  // 第一次來的訪客先看尋寶規則；直接連到某座島的人不打斷
-  if (!store.get('smes-mission-seen', false)) setTimeout(() => { if (!S.island && !S.touring && !S.walking && !$('#modal').classList.contains('open')) showMission(); }, calm ? 600 : 2900);
+  // 第一次來的訪客先看尋寶規則；直接連到某座島或指定功能的人不打斷
+  if (!openParam && !store.get('smes-mission-seen', false)) setTimeout(() => { if (!S.island && !S.touring && !S.walking && !$('#modal').classList.contains('open')) showMission(); }, calm ? 600 : 2900);
 }
 
 boot();

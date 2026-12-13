@@ -661,7 +661,36 @@ function setup() {
   }
 }
 
+// 去識別化全校與各班達人統計（只回傳班級與人數，絕不回傳姓名或編號）
+function publicStats() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('public_stats_v1');
+  if (hit) return JSON.parse(hit);
+  const ss = SpreadsheetApp.getActive();
+  const byCls = {};
+  const countSheet = (name, key) => {
+    const sh = ss.getSheetByName(name);
+    if (!sh || sh.getLastRow() < 2) return 0;
+    const rows = sh.getRange(2, 4, sh.getLastRow() - 1, 1).getDisplayValues();
+    let total = 0;
+    rows.forEach(([cls]) => {
+      if (!CLS.test(cls)) return;
+      total++;
+      if (!byCls[cls]) byCls[cls] = { cls, m: 0, r: 0 };
+      byCls[cls][key]++;
+    });
+    return total;
+  };
+  const masters = countSheet(LIST, 'm');
+  const readers = countSheet(READ_LIST, 'r');
+  const classes = Object.values(byCls).sort((a, b) => (b.m + b.r) - (a.m + a.r) || b.m - a.m || clsKey(a.cls) - clsKey(b.cls));
+  const out = { masters, readers, classes };
+  cache.put('public_stats_v1', JSON.stringify(out), 300);
+  return out;
+}
+
 function doGet(e) {
+  if (e && e.parameter && e.parameter.stats) return json({ ok: true, ...publicStats() });
   if (e && e.parameter && e.parameter.bank) return json({ ok: true, items: bankItems(), books: readItems() });
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return json({ ok: false, error: 'busy' });
@@ -716,6 +745,7 @@ function doPost(e) {
     }
     sh.getRange(row, 1).setNumberFormat(STAMP);
     if (level !== 'R') sh.getRange(row, 6).insertCheckboxes();
+    if (level === 'M' || level === 'R') CacheService.getScriptCache().remove('public_stats_v1');
     return json({ ok: true });
   } finally {
     lock.releaseLock();
@@ -728,6 +758,8 @@ function onEdit(e) {
   if (r.getSheet().getName() === BANK) { CacheService.getScriptCache().remove('bank'); return; }
   if (r.getSheet().getName() === READ) { CacheService.getScriptCache().remove('read'); return; }
   if (r.getSheet().getName() === ROSTER) { CacheService.getScriptCache().remove('roster'); return; }
+  if (r.getSheet().getName() === READ_LIST) { CacheService.getScriptCache().remove('public_stats_v1'); return; }
+  if (r.getSheet().getName() === LIST) CacheService.getScriptCache().remove('public_stats_v1');
   if (r.getSheet().getName() !== LIST || r.getColumn() !== 6 || r.getRow() < 2 || r.getNumRows() > 1) return;
   const cell = r.getSheet().getRange(r.getRow(), 7);
   if (r.getValue() === true) cell.setValue(new Date()).setNumberFormat(STAMP);

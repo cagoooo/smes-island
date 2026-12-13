@@ -87,13 +87,29 @@ export function shelfHtml(r = reading.get()) {
   }).join('')}</div>`;
 }
 
-export function listHtml(list, r) {
-  if (!list.length) return '<p class="note">圖推老師還在準備共讀題目，過幾天再來看看！</p>';
-  return `<div class="rd-books">${list.map(({ k, n }, i) => {
+export function booksGridHtml(list, r, query = '', filter = 'all') {
+  const q = query.trim().toLowerCase();
+  const filtered = list.filter(({ k }) => {
+    if (q && !pretty(k).toLowerCase().includes(q) && !k.toLowerCase().includes(q)) return false;
+    if (filter === 'all') return true;
+    return bookState(r, k) === filter;
+  });
+  if (!filtered.length) return '<p class="note">找不到符合條件的書，換個關鍵字或切換篩選試試看。</p>';
+  return `<div class="rd-books">${filtered.map(({ k, n }) => {
     const st = bookState(r, k);
     const tag = st === 'done' ? '✔ 讀懂了' : st === 'wait' ? '明天再來' : r.run?.k === k && r.run.state === 'play' ? '繼續作答' : `${n} 題`;
-    return `<button class="rd-book ${st}" ${st === 'open' ? `data-act="rdStart" data-book="${i}"` : 'disabled'}><strong>${esc(pretty(k))}</strong><span>${tag}</span></button>`;
+    return `<button class="rd-book ${st}" ${st === 'open' ? `data-act="rdStart" data-key="${esc(k)}"` : 'disabled'}><strong>${esc(pretty(k))}</strong><span>${tag}</span></button>`;
   }).join('')}</div>`;
+}
+
+export function listHtml(list, r, query = '', filter = 'all') {
+  if (!list.length) return '<p class="note">圖推老師還在準備共讀題目，過幾天再來看看！</p>';
+  const btn = (f, label) => `<button type="button" class="rd-f ${filter === f ? 'on' : ''}" data-rdfilter="${f}">${label}</button>`;
+  return `<div class="rd-toolbar">
+    <input id="rdQuery" type="search" value="${esc(query)}" placeholder="搜尋書名關鍵字…" aria-label="搜尋書名">
+    <div class="rd-filters">${btn('all', `全部 ${list.length}`)}${btn('open', '可挑戰')}${btn('done', '已讀懂')}</div>
+  </div>
+  <div id="rdBooksWrap">${booksGridHtml(list, r, query, filter)}</div>`;
 }
 
 // 一題的畫面：不顯示對錯，選了就到下一題

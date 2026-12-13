@@ -1,8 +1,8 @@
 {
   "name": "smes-brand-island",
   "private": true,
-  "version": "1.29.2",
-  "releaseNotes": "iPad 上的 3D 島嶼更順了！畫面不會再因為剛打開時的短暫卡頓就變模糊；Android 手機點到小河馬、人物和島嶼還會輕輕震一下",
+  "version": "1.30.0",
+  "releaseNotes": "閱讀護照新增去識別化的全校與各班達人戰果、共讀書單可搜尋與篩選、第五段 AI 科技島搶先看預告，還支援網址直接打開指定功能！",
   "type": "module",
   "scripts": {
     "dev": "vite",

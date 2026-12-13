@@ -1,6 +1,7 @@
 // 小河馬尋寶證書：找到 6 隻、12 隻各領一張紀念證書，第三段通過島嶼閱讀挑戰再領「尋河馬達人」，只有這一段能到校長室換獎勵（校長室用名單對照，不用帶證書）
 // 第四段讀懂 3 本圖書館共讀書，領「圖書館共讀達人」紀念證書（不兌換）
 // 證書用 canvas 畫在裝置上；班級姓名另外送到學校的試算表，校長室用來核對領獎（後端在 gas/）
+import { esc } from './blocks.js';
 import { reading, readCount, READ_NEED } from './reading.js';
 export const API = 'https://script.google.com/macros/s/AKfycbyH1eIe5fGM319XxjBJf5Eb_PHjMvAS9SDXnlffIm0Pjycftp3F8Pd152iIOWnAn9WF/exec';
 const KEY = 'smes-hippo-cert';
@@ -175,6 +176,45 @@ export function certTiers({ hippos, stamps, passed, playing }) {
     : n >= READ_NEED
       ? `<button class="cert-tier on" style="--c:${r.color}" data-act="certOpen" data-level="R"><small>第四段</small><strong>${r.title}</strong><span>讀懂 ${n} 本書</span><b>領取證書</b></button>`
       : `<button class="cert-tier on go" style="--c:${r.color}" data-act="read"><small>第四段</small><strong>${r.title}</strong><span>讀懂 ${n} / ${READ_NEED} 本</span><b>${n ? '繼續共讀挑戰' : '開始共讀挑戰'}</b></button>`;
-  const soon = '<div class="cert-tier soon"><small>第五段</small><strong>AI科技島</strong><span>高年級專題發表</span><b>即將登場</b></div>';
+  const soon = '<button class="cert-tier soon" type="button" data-act="aiIsland"><small>第五段</small><strong>AI科技島</strong><span>高年級專題發表</span><b>即將登場・看預告 ›</b></button>';
   return `<div class="cert-tiers">${hunt.join('')}${master}${read}${soon}</div>`;
+}
+
+let statsCache = null;
+let statsAt = 0;
+
+// 拉取去識別化全校與班級達人統計（失敗時安靜略過，不影響閱讀護照使用）
+export async function fetchStats() {
+  if (statsCache && Date.now() - statsAt < 120000) return statsCache;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const res = await fetch(`${API}?stats=1`, { signal: ctl.signal, cache: 'no-cache' });
+    if (!res.ok) return null;
+    const d = await res.json();
+    if (!d?.ok) return null;
+    statsCache = d;
+    statsAt = Date.now();
+    return d;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+export function statsHtml(d) {
+  if (!d) return '';
+  const top = (d.classes || []).slice(0, 8);
+  const chips = top.length
+    ? `<div class="stat-classes">${top.map((c) => `<span class="stat-cls"><b>${esc(c.cls)}</b><span>達人 ${c.m}｜共讀 ${c.r}</span></span>`).join('')}</div>`
+    : '<p class="note">目前還沒有班級紀錄，快來當全校第一位達人！</p>';
+  return `<div class="passport-stats">
+    <div class="stat-head">
+      <h3 class="hippo-title" style="margin:0">全校達人戰果</h3>
+      <span class="stat-totals">尋河馬達人 <b>${d.masters || 0}</b> 位・共讀達人 <b>${d.readers || 0}</b> 位</span>
+    </div>
+    ${chips}
+    <p class="note" style="margin:6px 0 0">統計只顯示各班人數，不公開個人姓名。</p>
+  </div>`;
 }
