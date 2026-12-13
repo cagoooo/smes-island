@@ -3,7 +3,7 @@ import './styles.css';
 import * as THREE from 'three';
 import { World } from './world/world.js';
 import { music } from './ui/sound.js';
-import { initUpdate } from './ui/update.js';
+import { initUpdate, checkUpdateNow } from './ui/update.js';
 import { sheet } from './ui/sheet.js';
 import { countVisit, rollNumber } from './ui/visits.js';
 import { showFound, flyCount, showFinale, closeFinale, hippoGrid } from './ui/hippo.js';
@@ -146,7 +146,7 @@ $('#app').innerHTML = `
       <div class="footer-bottom">
         <p class="site-credit">Made with <span class="site-credit__heart" aria-label="愛心">❤️</span> by <a href="${SCHOOL.teacherUrl}" target="_blank" rel="noopener noreferrer" class="site-credit__author">阿凱老師</a><span class="footer-school"><span class="footer-dot" aria-hidden="true">・</span>${SCHOOL.name}</span></p>
         <p>${SCHOOL.address}｜${SCHOOL.phone}</p>
-        <p class="version-tag" title="${__BUILD_VERSION__}">${VERSION}</p>
+        <button type="button" class="version-tag" data-act="checkUpdate" title="${__BUILD_VERSION__}（點一下檢查更新）">${VERSION}</button>
       </div>
     </div>
   </footer>
@@ -1373,6 +1373,13 @@ const actions = {
   },
   qr() { showQr(); },
   qrBig() { $('#dialog').classList.toggle('qr-big'); },
+  async checkUpdate() {
+    toast('正在檢查有沒有新版本…');
+    const r = await checkUpdateNow();
+    if (r === 'latest') toast(`目前已是最新版本（${VERSION}）`);
+    else if (r === 'dev') toast('本機開發環境不檢查版本更新');
+    else if (r === 'offline') toast('目前連不上網路，請稍後再試');
+  },
   log() { showLog(); },
   honors() { showHonors(); },
   // 跟著逛島、導覽時瞭望台原本會藏起來，孩子主動按了就讓它出現；被島嶼介紹、清單擋住時說明原因

@@ -1,7 +1,7 @@
 // 新版通知：新版 Service Worker 裝好後提示訪客，按下更新才換版並重新整理
 const BUILD = __BUILD_VERSION__;
-const CHECK_EVERY = 3 * 60 * 1000;
-const CHECK_GAP = 30 * 1000;
+const CHECK_EVERY = 2 * 60 * 1000;
+const CHECK_GAP = 10 * 1000;
 const SKIP_KEY = 'smes-island-update-skip';
 
 const memo = {
@@ -56,22 +56,64 @@ function card(info) {
   document.body.append(el);
 }
 
-// 按下當下才查 waiting，訪客可能放著卡片很久；沒有等待中的版本代表已換好，重新整理就好
-function apply() {
+// 按下當下才查 waiting，訪客可能放著卡片很久；沒有等待中的版本代表由遠端偵測到新版，清掉舊快取後重整
+async function apply() {
   const waiting = reg?.waiting;
-  if (!waiting) { location.reload(); return; }
-  updating = true;
-  waiting.postMessage({ type: 'SKIP_WAITING' });
-  setTimeout(() => location.reload(), 8000);
+  if (waiting) {
+    updating = true;
+    waiting.postMessage({ type: 'SKIP_WAITING' });
+    setTimeout(() => location.reload(), 8000);
+    return;
+  }
+  try {
+    await reg?.update();
+    if (reg?.waiting) {
+      updating = true;
+      reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      setTimeout(() => location.reload(), 8000);
+      return;
+    }
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k.startsWith('smes-island-')).map((k) => caches.delete(k)));
+  } catch { /* 忽略快取清理失敗，直接重整 */ }
+  location.reload();
+}
+
+// 繞過 GitHub Pages 10 分鐘 CDN 快取，直接檢查遠端 sw.js 是否有更新版本
+async function probeRemote() {
+  try {
+    const res = await fetch(`./sw.js?v=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const txt = await res.text();
+    const pick = (name) => {
+      const m = txt.match(new RegExp(`const ${name} = ("(?:\\\\.|[^"\\\\])*")`));
+      return m ? JSON.parse(m[1]) : '';
+    };
+    const build = pick('BUILD');
+    if (!build) return null;
+    return { build, version: pick('VERSION'), notes: pick('NOTES') };
+  } catch {
+    return null;
+  }
+}
+
+function showOffer(info) {
+  const build = info?.build || 'unknown';
+  if (build === shown || build === memo.get()) return false;
+  shown = build;
+  card(info);
+  return true;
 }
 
 async function offer(worker) {
   const info = await ask(worker);
+  // 頁面本身已經是最新版 HTML 時，靜默讓同版 SW 接管控制權，不卡在 waiting
+  if (info && info.build === BUILD) {
+    worker.postMessage({ type: 'SKIP_WAITING' });
+    return;
+  }
   if (info && !isNewer(info.build, BUILD)) return; // 假更新不提示也不動它，動了會讓頁面無預警重整
-  const build = info?.build || 'unknown';
-  if (build === shown || build === memo.get()) return;
-  shown = build;
-  card(info);
+  showOffer(info);
 }
 
 function watch(worker) {
@@ -80,12 +122,43 @@ function watch(worker) {
   });
 }
 
+async function runCheck(force = false) {
+  if (!reg) return 'dev';
+  try {
+    await reg.update();
+    if (reg.waiting && navigator.serviceWorker.controller) {
+      const info = await ask(reg.waiting);
+      if (info && info.build === BUILD) {
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      } else if (!info || isNewer(info.build, BUILD)) {
+        if (force) shown = null;
+        showOffer(info);
+        return 'found';
+      }
+    }
+    const remote = await probeRemote();
+    if (remote && isNewer(remote.build, BUILD)) {
+      if (force) shown = null;
+      showOffer(remote);
+      return 'found';
+    }
+    return remote ? 'latest' : 'offline';
+  } catch {
+    return 'offline';
+  }
+}
+
+export async function checkUpdateNow() {
+  if (import.meta.env.DEV) return 'dev';
+  return runCheck(true);
+}
+
 function schedule() {
   let last = 0;
   const check = () => {
     if (document.hidden || Date.now() - last < CHECK_GAP) return;
     last = Date.now();
-    reg.update().catch(() => { /* 離線時下次再查 */ });
+    runCheck(false);
   };
   setTimeout(check, 5000);
   setInterval(check, CHECK_EVERY);

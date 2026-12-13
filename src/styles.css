@@ -347,7 +347,8 @@ table.t tr.total td { font-weight: 700; background: var(--paper-2); }
 .footer-links a:hover, .footer-links button:hover { color: var(--koi-deep); }
 .footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 .footer-bottom p { color: var(--ink-2); }
-.version-tag { padding: 2px 11px; border: 1px solid var(--line); border-radius: 99px; background: #fff8; font-size: var(--fs-xs); }
+.version-tag { padding: 2px 11px; border: 1px solid var(--line); border-radius: 99px; background: #fff8; font-size: var(--fs-xs); color: var(--ink-2); cursor: pointer; }
+.version-tag:hover { background: #fff; color: var(--ink); }
 
 /* ── 彈窗 ── */
 .modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 14px; background: rgba(38, 28, 16, .46); opacity: 0; pointer-events: none; transition: opacity .2s; }
@@ -544,7 +545,7 @@ body.listing .walkbar { display: none; }
 }
 
 /* 新版通知 */
-.update-card { position: fixed; z-index: 60; left: 50%; bottom: calc(78px + var(--safe-b)); transform: translateX(-50%); width: min(520px, calc(100vw - 28px)); display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 14px 16px; animation: update-in .35s cubic-bezier(.2, .85, .2, 1); }
+.update-card { position: fixed; z-index: 75; left: 50%; bottom: calc(78px + var(--safe-b)); transform: translateX(-50%); width: min(520px, calc(100vw - 28px)); display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 14px 16px; animation: update-in .35s cubic-bezier(.2, .85, .2, 1); }
 .update-card img { border-radius: 50%; }
 .update-card strong { display: block; font-family: var(--font-display); font-size: var(--fs-md); }
 .update-card p { font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.45; }
