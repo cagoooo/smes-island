@@ -1,7 +1,10 @@
 {
- "updated": "2026-12-14T23:35:29.965Z",
+ "updated": "2026-12-15T00:05:22.539Z",
  "info": "",
  "closed": false,
  "tomorrow": false,
- "typhoon": false
+ "typhoon": false,
+ "warning": null,
+ "name": "",
+ "headline": ""
 }
